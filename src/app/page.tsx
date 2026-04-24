@@ -1,65 +1,129 @@
-import Image from "next/image";
+'use client'
+import { useState, useEffect } from 'react'
+import { AnimatePresence } from 'framer-motion'
+import type { Screen, Sector, UserInfo, AssessmentResult } from '@/types/assessment'
+import { publicQuestions } from '@/data/questions-public'
+import { privateQuestions } from '@/data/questions-private'
+import { calculateResults } from '@/lib/scoring'
+import Header from '@/components/Header'
+import LandingScreen from '@/components/LandingScreen'
+import SectorSelection from '@/components/SectorSelection'
+import OnboardingScreen from '@/components/OnboardingScreen'
+import VisionScreen from '@/components/VisionScreen'
+import QuestionScreen from '@/components/QuestionScreen'
+import ResultsScreen from '@/components/ResultsScreen'
 
 export default function Home() {
+  const [screen, setScreen] = useState<Screen>('landing')
+  const [sector, setSector] = useState<Sector | null>(null)
+  const [userInfo, setUserInfo] = useState<UserInfo | null>(null)
+  const [visionStatement, setVisionStatement] = useState('')
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
+  const [answers, setAnswers] = useState<Record<string, number>>({})
+  const [result, setResult] = useState<AssessmentResult | null>(null)
+
+  const questions = sector === 'public' ? publicQuestions : privateQuestions
+
+  // Demo mode: ?demo=true skips straight to results with preset answers
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    if (!params.get('demo')) return
+    const demoSector: Sector = 'private'
+    const qs = privateQuestions
+    const demoAnswers: Record<string, number> = {}
+    qs.forEach((q, i) => { demoAnswers[q.id] = (i % 4) + 1 })
+    const demoResult = calculateResults(demoAnswers, qs, demoSector)
+    setSector(demoSector)
+    setUserInfo({ firstName: 'Alex', email: 'alex@test.com', organisation: 'Arup', role: 'Director', partnershipCode: '' })
+    setVisionStatement('To deliver a landmark regeneration scheme that creates 500 homes and genuine community benefit.')
+    setAnswers(demoAnswers)
+    setResult(demoResult)
+    setScreen('results')
+  }, [])
+
+  const handleAnswer = (questionId: string, value: number) => {
+    const newAnswers = { ...answers, [questionId]: value }
+    setAnswers(newAnswers)
+
+    setTimeout(() => {
+      if (currentQuestionIndex < questions.length - 1) {
+        setCurrentQuestionIndex(i => i + 1)
+      } else {
+        // Complete
+        const res = calculateResults(newAnswers, questions, sector!)
+        setResult(res)
+        // Save to localStorage
+        localStorage.setItem('pp_last_result', JSON.stringify(res))
+        setScreen('results')
+      }
+    }, 350)
+  }
+
+  const handleRestart = () => {
+    setCurrentQuestionIndex(0)
+    setAnswers({})
+    setScreen('assessment')
+  }
+
+  const progress =
+    questions.length > 0 ? (currentQuestionIndex + 1) / questions.length : 0
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div style={{ backgroundColor: 'var(--bg)', minHeight: '100vh' }}>
+      <Header showProgress={screen === 'assessment'} progress={progress} />
+      <AnimatePresence mode="wait">
+        {screen === 'landing' && (
+          <LandingScreen key="landing" onStart={() => setScreen('sector')} />
+        )}
+        {screen === 'sector' && (
+          <SectorSelection
+            key="sector"
+            onSelect={s => {
+              setSector(s)
+              setScreen('onboarding')
+            }}
+          />
+        )}
+        {screen === 'onboarding' && (
+          <OnboardingScreen
+            key="onboarding"
+            onComplete={info => {
+              setUserInfo(info)
+              setScreen('vision')
+            }}
+          />
+        )}
+        {screen === 'vision' && userInfo && (
+          <VisionScreen
+            key="vision"
+            firstName={userInfo.firstName}
+            onComplete={v => {
+              setVisionStatement(v)
+              setScreen('assessment')
+            }}
+          />
+        )}
+        {screen === 'assessment' && (
+          <QuestionScreen
+            key="assessment"
+            questions={questions}
+            currentIndex={currentQuestionIndex}
+            answers={answers}
+            onAnswer={handleAnswer}
+            onPrevious={() => setCurrentQuestionIndex(i => Math.max(0, i - 1))}
+            onRestart={handleRestart}
+          />
+        )}
+        {screen === 'results' && result && (
+          <ResultsScreen
+            key="results"
+            result={result}
+            visionStatement={visionStatement}
+            partnershipCode={userInfo?.partnershipCode || ''}
+          />
+        )}
+      </AnimatePresence>
     </div>
-  );
+  )
 }
