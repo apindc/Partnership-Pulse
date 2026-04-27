@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import type { Screen, Sector, UserInfo, AssessmentResult } from '@/types/assessment'
+import type { Screen, Sector, UserInfo, AssessmentResult, PartnerSummary } from '@/types/assessment'
 import { publicQuestions } from '@/data/questions-public'
 import { privateQuestions } from '@/data/questions-private'
 import { calculateResults } from '@/lib/scoring'
@@ -21,13 +21,26 @@ export default function Home() {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0)
   const [answers, setAnswers] = useState<Record<string, number>>({})
   const [result, setResult] = useState<AssessmentResult | null>(null)
+  const [partner, setPartner] = useState<PartnerSummary | null>(null)
 
   const questions = sector === 'public' ? publicQuestions : privateQuestions
 
-  // Demo mode: ?demo=true skips straight to results with preset answers
+  // Parse URL params on mount: ?demo=true and ?partner=<base64>
   useEffect(() => {
     if (typeof window === 'undefined') return
     const params = new URLSearchParams(window.location.search)
+
+    // Decode partner data if present
+    const partnerParam = params.get('partner')
+    if (partnerParam) {
+      try {
+        const decoded: PartnerSummary = JSON.parse(atob(partnerParam))
+        setPartner(decoded)
+      } catch {
+        // malformed param — ignore
+      }
+    }
+
     if (!params.get('demo')) return
     const demoSector: Sector = 'private'
     const qs = privateQuestions
@@ -121,6 +134,7 @@ export default function Home() {
             result={result}
             visionStatement={visionStatement}
             partnershipCode={userInfo?.partnershipCode || ''}
+            partner={partner}
           />
         )}
       </AnimatePresence>

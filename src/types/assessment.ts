@@ -37,6 +37,14 @@ export interface AssessmentResult {
   answers: Record<string, number>
 }
 
+// Compact summary shared via URL for the Combined Partnership Score
+export interface PartnerSummary {
+  sector: Sector
+  overallScore: number
+  tier: string
+  categoryResults: Pick<CategoryResult, 'id' | 'shortName' | 'name' | 'score'>[]
+}
+
 export interface GuidanceItem {
   category: string
   score: number
