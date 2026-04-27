@@ -1,6 +1,6 @@
 'use client'
 import { motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { AssessmentResult, GuidanceItem, PartnerSummary } from '@/types/assessment'
 import { GLOSSARY } from '@/data/glossary'
 import SpiderDiagram from './SpiderDiagram'
@@ -10,6 +10,9 @@ interface Props {
   visionStatement: string
   partnershipCode: string
   partner?: PartnerSummary | null
+  guidance: GuidanceItem[]
+  guidanceLoading: boolean
+  guidanceError: boolean
 }
 
 const TIER_COLOURS: Record<string, string> = {
@@ -44,35 +47,8 @@ function combinedAlignmentLabel(myScore: number, partnerScore: number, avgDiff: 
   return { label: 'Needs Foundation Work', colour: '#ef4444' }
 }
 
-export default function ResultsScreen({ result, visionStatement, partnershipCode, partner }: Props) {
-  const [guidance, setGuidance] = useState<GuidanceItem[]>([])
-  const [loadingGuidance, setLoadingGuidance] = useState(true)
-  const [guidanceError, setGuidanceError] = useState(false)
+export default function ResultsScreen({ result, visionStatement, partnershipCode, partner, guidance, guidanceLoading, guidanceError }: Props) {
   const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      fetch('/api/guidance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sector: result.sector,
-          categoryResults: result.categoryResults,
-          overallScore: result.overallScore,
-          tier: result.tier,
-          visionStatement,
-        }),
-      })
-        .then(r => r.json())
-        .then(data => {
-          if (data.guidance) setGuidance(data.guidance)
-          else setGuidanceError(true)
-        })
-        .catch(() => setGuidanceError(true))
-        .finally(() => setLoadingGuidance(false))
-    }, 500)
-    return () => clearTimeout(timeout)
-  }, [result, visionStatement])
 
   function handleShare() {
     const encoded = encodeResult(result, visionStatement)
@@ -309,7 +285,7 @@ export default function ResultsScreen({ result, visionStatement, partnershipCode
             Based on your three lowest-scoring areas
           </p>
 
-          {loadingGuidance ? (
+          {guidanceLoading ? (
             <div className="flex items-center gap-3 py-8 justify-center">
               <div
                 className="w-5 h-5 rounded-full border-2 animate-spin"

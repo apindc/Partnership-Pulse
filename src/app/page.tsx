@@ -1,7 +1,7 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import type { Screen, Sector, UserInfo, AssessmentResult, PartnerSummary } from '@/types/assessment'
+import type { Screen, Sector, UserInfo, AssessmentResult, PartnerSummary, GuidanceItem } from '@/types/assessment'
 import { publicQuestions } from '@/data/questions-public'
 import { privateQuestions } from '@/data/questions-private'
 import { calculateResults } from '@/lib/scoring'
@@ -12,9 +12,11 @@ import OnboardingScreen from '@/components/OnboardingScreen'
 import VisionScreen from '@/components/VisionScreen'
 import QuestionScreen from '@/components/QuestionScreen'
 import ResultsScreen from '@/components/ResultsScreen'
+import LexiconScreen from '@/components/LexiconScreen'
 
 export default function Home() {
   const [screen, setScreen] = useState<Screen>('landing')
+  const [prevScreen, setPrevScreen] = useState<Screen>('landing')
   const [sector, setSector] = useState<Sector | null>(null)
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null)
   const [visionStatement, setVisionStatement] = useState('')
@@ -23,7 +25,37 @@ export default function Home() {
   const [result, setResult] = useState<AssessmentResult | null>(null)
   const [partner, setPartner] = useState<PartnerSummary | null>(null)
 
+  // Guidance pre-fetch state — populated the moment the last answer lands
+  const [guidance, setGuidance] = useState<GuidanceItem[]>([])
+  const [guidanceLoading, setGuidanceLoading] = useState(false)
+  const [guidanceError, setGuidanceError] = useState(false)
+
   const questions = sector === 'public' ? publicQuestions : privateQuestions
+
+  // ── Guidance fetch (called as early as possible) ────────────────────────────
+  const fetchGuidance = useCallback((res: AssessmentResult, vision: string) => {
+    setGuidance([])
+    setGuidanceError(false)
+    setGuidanceLoading(true)
+    fetch('/api/guidance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sector: res.sector,
+        categoryResults: res.categoryResults,
+        overallScore: res.overallScore,
+        tier: res.tier,
+        visionStatement: vision,
+      }),
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.guidance) setGuidance(data.guidance)
+        else setGuidanceError(true)
+      })
+      .catch(() => setGuidanceError(true))
+      .finally(() => setGuidanceLoading(false))
+  }, [])
 
   // Parse URL params on mount: ?demo=true and ?partner=<base64>
   useEffect(() => {
@@ -47,13 +79,33 @@ export default function Home() {
     const demoAnswers: Record<string, number> = {}
     qs.forEach((q, i) => { demoAnswers[q.id] = (i % 4) + 1 })
     const demoResult = calculateResults(demoAnswers, qs, demoSector)
+    const demoVision = 'To deliver a landmark regeneration scheme that creates 500 homes and genuine community benefit.'
     setSector(demoSector)
     setUserInfo({ firstName: 'Alex', email: 'alex@test.com', organisation: 'Arup', role: 'Director', partnershipCode: '' })
-    setVisionStatement('To deliver a landmark regeneration scheme that creates 500 homes and genuine community benefit.')
+    setVisionStatement(demoVision)
     setAnswers(demoAnswers)
     setResult(demoResult)
+    fetchGuidance(demoResult, demoVision)
     setScreen('results')
-  }, [])
+  }, [fetchGuidance])
+
+  const navigateTo = (next: Screen) => {
+    setPrevScreen(screen)
+    setScreen(next)
+  }
+
+  // ── Complete the assessment with a final set of answers ─────────────────────
+  const completeAssessment = useCallback((finalAnswers: Record<string, number>) => {
+    const res = calculateResults(finalAnswers, questions, sector!)
+    setResult(res)
+    localStorage.setItem('pp_last_result', JSON.stringify(res))
+    // Fire guidance fetch immediately — runs in parallel with the screen transition
+    fetchGuidance(res, visionStatement)
+    setTimeout(() => {
+      setPrevScreen('assessment')
+      setScreen('results')
+    }, 350)
+  }, [questions, sector, visionStatement, fetchGuidance])
 
   const handleAnswer = (questionId: string, value: number) => {
     const newAnswers = { ...answers, [questionId]: value }
@@ -63,38 +115,52 @@ export default function Home() {
       if (currentQuestionIndex < questions.length - 1) {
         setCurrentQuestionIndex(i => i + 1)
       } else {
-        // Complete
-        const res = calculateResults(newAnswers, questions, sector!)
-        setResult(res)
-        // Save to localStorage
-        localStorage.setItem('pp_last_result', JSON.stringify(res))
-        setScreen('results')
+        completeAssessment(newAnswers)
       }
     }, 350)
   }
 
+  // ── Skip: fill every unanswered question with a value of 3 and complete ─────
+  const handleSkipToEnd = useCallback(() => {
+    const skipped = { ...answers }
+    questions.forEach(q => {
+      if (!skipped[q.id]) skipped[q.id] = 3
+    })
+    setAnswers(skipped)
+    completeAssessment(skipped)
+  }, [answers, questions, completeAssessment])
+
   const handleRestart = () => {
     setCurrentQuestionIndex(0)
     setAnswers({})
+    setGuidance([])
+    setGuidanceLoading(false)
+    setGuidanceError(false)
     setScreen('assessment')
   }
 
   const progress =
     questions.length > 0 ? (currentQuestionIndex + 1) / questions.length : 0
 
+  const showLexiconButton = screen !== 'assessment' && screen !== 'lexicon'
+
   return (
     <div style={{ backgroundColor: 'var(--bg)', minHeight: '100vh' }}>
-      <Header showProgress={screen === 'assessment'} progress={progress} />
+      <Header
+        showProgress={screen === 'assessment'}
+        progress={progress}
+        onLexicon={showLexiconButton ? () => navigateTo('lexicon') : undefined}
+      />
       <AnimatePresence mode="wait">
         {screen === 'landing' && (
-          <LandingScreen key="landing" onStart={() => setScreen('sector')} />
+          <LandingScreen key="landing" onStart={() => navigateTo('sector')} />
         )}
         {screen === 'sector' && (
           <SectorSelection
             key="sector"
             onSelect={s => {
               setSector(s)
-              setScreen('onboarding')
+              navigateTo('onboarding')
             }}
           />
         )}
@@ -103,7 +169,7 @@ export default function Home() {
             key="onboarding"
             onComplete={info => {
               setUserInfo(info)
-              setScreen('vision')
+              navigateTo('vision')
             }}
           />
         )}
@@ -113,7 +179,7 @@ export default function Home() {
             firstName={userInfo.firstName}
             onComplete={v => {
               setVisionStatement(v)
-              setScreen('assessment')
+              navigateTo('assessment')
             }}
           />
         )}
@@ -126,6 +192,7 @@ export default function Home() {
             onAnswer={handleAnswer}
             onPrevious={() => setCurrentQuestionIndex(i => Math.max(0, i - 1))}
             onRestart={handleRestart}
+            onSkipToEnd={handleSkipToEnd}
           />
         )}
         {screen === 'results' && result && (
@@ -135,6 +202,15 @@ export default function Home() {
             visionStatement={visionStatement}
             partnershipCode={userInfo?.partnershipCode || ''}
             partner={partner}
+            guidance={guidance}
+            guidanceLoading={guidanceLoading}
+            guidanceError={guidanceError}
+          />
+        )}
+        {screen === 'lexicon' && (
+          <LexiconScreen
+            key="lexicon"
+            onBack={() => setScreen(prevScreen === 'lexicon' ? 'landing' : prevScreen)}
           />
         )}
       </AnimatePresence>

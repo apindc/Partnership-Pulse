@@ -11,6 +11,7 @@ interface Props {
   onAnswer: (questionId: string, value: number) => void
   onPrevious: () => void
   onRestart: () => void
+  onSkipToEnd: () => void
 }
 
 export default function QuestionScreen({
@@ -20,6 +21,7 @@ export default function QuestionScreen({
   onAnswer,
   onPrevious,
   onRestart,
+  onSkipToEnd,
 }: Props) {
   const question = questions[currentIndex]
   const [direction, setDirection] = useState(1)
@@ -86,24 +88,36 @@ export default function QuestionScreen({
           </motion.div>
         </AnimatePresence>
 
-        {currentIndex > 0 && (
-          <div className="flex justify-between mt-8">
-            <button
-              onClick={handlePrevious}
-              className="text-sm transition-colors"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              ← Previous
-            </button>
-            <button
-              onClick={onRestart}
-              className="text-sm transition-colors"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              ↺ Start over
-            </button>
+        <div className="flex justify-between mt-8">
+          <div className="flex gap-4">
+            {currentIndex > 0 && (
+              <button
+                onClick={handlePrevious}
+                className="text-sm transition-colors"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                ← Previous
+              </button>
+            )}
+            {currentIndex > 0 && (
+              <button
+                onClick={onRestart}
+                className="text-sm transition-colors"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                ↺ Start over
+              </button>
+            )}
           </div>
-        )}
+          <button
+            onClick={onSkipToEnd}
+            className="text-sm transition-colors"
+            style={{ color: 'var(--text-secondary)', opacity: 0.45 }}
+            title="Fill remaining questions with middle answers and go to results (test shortcut)"
+          >
+            Skip to results →
+          </button>
+        </div>
       </div>
     </div>
   )

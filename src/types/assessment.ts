@@ -2,7 +2,7 @@ export type Sector = 'public' | 'private'
 
 export type CategoryId = 'financial' | 'governance' | 'risk' | 'delivery' | 'community' | 'mindset' | 'empathy'
 
-export type Screen = 'landing' | 'sector' | 'onboarding' | 'vision' | 'assessment' | 'results'
+export type Screen = 'landing' | 'sector' | 'onboarding' | 'vision' | 'assessment' | 'results' | 'lexicon'
 
 export interface UserInfo {
   firstName: string
