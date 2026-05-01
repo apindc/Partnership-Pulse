@@ -8,7 +8,6 @@ import SpiderDiagram from './SpiderDiagram'
 interface Props {
   result: AssessmentResult
   visionStatement: string
-  partnershipCode: string
   partner?: PartnerSummary | null
   guidance: GuidanceItem[]
   guidanceLoading: boolean
@@ -33,6 +32,7 @@ function encodeResult(result: AssessmentResult, visionStatement: string): string
       name: r.name,
       score: r.score,
     })),
+    visionStatement: visionStatement || undefined,
   }
   return btoa(JSON.stringify(data))
 }
@@ -47,7 +47,7 @@ function combinedAlignmentLabel(myScore: number, partnerScore: number, avgDiff: 
   return { label: 'Needs Foundation Work', colour: '#ef4444' }
 }
 
-export default function ResultsScreen({ result, visionStatement, partnershipCode, partner, guidance, guidanceLoading, guidanceError }: Props) {
+export default function ResultsScreen({ result, visionStatement, partner, guidance, guidanceLoading, guidanceError }: Props) {
   const [copied, setCopied] = useState(false)
 
   function handleShare() {
@@ -149,6 +149,19 @@ export default function ResultsScreen({ result, visionStatement, partnershipCode
             <p className="text-sm mb-5" style={{ color: 'var(--text-secondary)' }}>
               Both partners have completed the assessment
             </p>
+
+            {/* Partner vision statement */}
+            {partner?.visionStatement && (
+              <div
+                className="mb-5 p-4 rounded-xl border-l-4 italic text-sm"
+                style={{ borderLeftColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,0.07)', color: 'var(--text-secondary)' }}
+              >
+                <span style={{ color: '#60a5fa', fontWeight: 600, fontStyle: 'normal' }}>
+                  {partner.sector === 'public' ? 'Public sector' : 'Private sector'} partner&apos;s vision:{' '}
+                </span>
+                &ldquo;{partner.visionStatement}&rdquo;
+              </div>
+            )}
 
             {/* Score comparison */}
             <div className="flex items-center justify-around mb-6">
@@ -298,7 +311,7 @@ export default function ResultsScreen({ result, visionStatement, partnershipCode
           ) : guidanceError ? (
             <div className="text-center py-6">
               <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                Add your ANTHROPIC_API_KEY to .env.local to enable AI guidance.
+                Personalised guidance is temporarily unavailable. Review the Key Terms section below for relevant definitions.
               </p>
             </div>
           ) : (
@@ -378,7 +391,7 @@ export default function ResultsScreen({ result, visionStatement, partnershipCode
                 Compare scores with your counterpart
               </h2>
               <p className="text-sm mb-4" style={{ color: 'var(--navy)' }}>
-                Share your results link with your partner. When they open it, they&apos;ll see both scores side-by-side on the same diagram — no account needed.
+                Share your link with your counterpart. When they complete the assessment, they&apos;ll see both scores compared. Ask them to share their results link back to you so you can see the full picture too.
               </p>
             </>
           )}
@@ -389,11 +402,6 @@ export default function ResultsScreen({ result, visionStatement, partnershipCode
           >
             {copied ? '✓ Link copied to clipboard!' : 'Copy my results link'}
           </button>
-          {partnershipCode && (
-            <p className="text-xs mt-3 text-center" style={{ color: 'var(--navy)' }}>
-              Partnership Code: <strong>{partnershipCode}</strong>
-            </p>
-          )}
         </div>
       </div>
     </motion.div>

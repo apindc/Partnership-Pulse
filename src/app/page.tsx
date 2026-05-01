@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import type { Screen, Sector, UserInfo, AssessmentResult, PartnerSummary, GuidanceItem } from '@/types/assessment'
 import { publicQuestions } from '@/data/questions-public'
@@ -29,6 +29,9 @@ export default function Home() {
   const [guidance, setGuidance] = useState<GuidanceItem[]>([])
   const [guidanceLoading, setGuidanceLoading] = useState(false)
   const [guidanceError, setGuidanceError] = useState(false)
+
+  // Ref to cancel pending answer-advance timeout on re-selection (T2-A)
+  const answerTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const questions = sector === 'public' ? publicQuestions : privateQuestions
 
@@ -62,12 +65,20 @@ export default function Home() {
     if (typeof window === 'undefined') return
     const params = new URLSearchParams(window.location.search)
 
-    // Decode partner data if present
+    // Decode and validate partner data if present (T3-C)
     const partnerParam = params.get('partner')
     if (partnerParam) {
       try {
-        const decoded: PartnerSummary = JSON.parse(atob(partnerParam))
-        setPartner(decoded)
+        const decoded = JSON.parse(atob(partnerParam))
+        // Validate expected shape before trusting the payload
+        if (
+          decoded &&
+          typeof decoded.overallScore === 'number' &&
+          typeof decoded.sector === 'string' &&
+          Array.isArray(decoded.categoryResults)
+        ) {
+          setPartner(decoded as PartnerSummary)
+        }
       } catch {
         // malformed param — ignore
       }
@@ -81,7 +92,7 @@ export default function Home() {
     const demoResult = calculateResults(demoAnswers, qs, demoSector)
     const demoVision = 'To deliver a landmark regeneration scheme that creates 500 homes and genuine community benefit.'
     setSector(demoSector)
-    setUserInfo({ firstName: 'Alex', email: 'alex@test.com', organisation: 'Arup', role: 'Director', partnershipCode: '' })
+    setUserInfo({ firstName: 'Alex', organisation: 'Arup', role: 'Director' })
     setVisionStatement(demoVision)
     setAnswers(demoAnswers)
     setResult(demoResult)
@@ -98,7 +109,6 @@ export default function Home() {
   const completeAssessment = useCallback((finalAnswers: Record<string, number>) => {
     const res = calculateResults(finalAnswers, questions, sector!)
     setResult(res)
-    localStorage.setItem('pp_last_result', JSON.stringify(res))
     // Fire guidance fetch immediately — runs in parallel with the screen transition
     fetchGuidance(res, visionStatement)
     setTimeout(() => {
@@ -107,11 +117,14 @@ export default function Home() {
     }, 350)
   }, [questions, sector, visionStatement, fetchGuidance])
 
+  // T2-A: cancel any pending timeout on re-selection; only the last click advances
   const handleAnswer = (questionId: string, value: number) => {
     const newAnswers = { ...answers, [questionId]: value }
     setAnswers(newAnswers)
 
-    setTimeout(() => {
+    if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current)
+    answerTimeoutRef.current = setTimeout(() => {
+      answerTimeoutRef.current = null
       if (currentQuestionIndex < questions.length - 1) {
         setCurrentQuestionIndex(i => i + 1)
       } else {
@@ -130,17 +143,23 @@ export default function Home() {
     completeAssessment(skipped)
   }, [answers, questions, completeAssessment])
 
+  // T2-F: full reset — back to landing, all state cleared
   const handleRestart = () => {
+    if (answerTimeoutRef.current) clearTimeout(answerTimeoutRef.current)
     setCurrentQuestionIndex(0)
     setAnswers({})
     setGuidance([])
     setGuidanceLoading(false)
     setGuidanceError(false)
-    setScreen('assessment')
+    setSector(null)
+    setUserInfo(null)
+    setVisionStatement('')
+    setResult(null)
+    setScreen('landing')
   }
 
-  const progress =
-    questions.length > 0 ? (currentQuestionIndex + 1) / questions.length : 0
+  // T2-E: progress reaches 100% only when the last question is answered and results load
+  const progress = questions.length > 0 ? currentQuestionIndex / questions.length : 0
 
   const showLexiconButton = screen !== 'assessment' && screen !== 'lexicon'
 
@@ -200,7 +219,6 @@ export default function Home() {
             key="results"
             result={result}
             visionStatement={visionStatement}
-            partnershipCode={userInfo?.partnershipCode || ''}
             partner={partner}
             guidance={guidance}
             guidanceLoading={guidanceLoading}

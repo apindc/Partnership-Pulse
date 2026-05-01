@@ -41,10 +41,10 @@ export function calculateResults(answers: Record<string, number>, questions: Que
     }
   })
 
-  // Mark top 2 as strengths, bottom 2 as gaps
+  // Mark top 2 as strengths, bottom 3 as gaps (aligns with 3-item guidance section)
   const sorted = [...categoryResults].sort((a, b) => b.score - a.score)
   sorted.slice(0, 2).forEach(r => { const c = categoryResults.find(x => x.id === r.id); if (c) c.isStrength = true })
-  sorted.slice(-2).forEach(r => { const c = categoryResults.find(x => x.id === r.id); if (c) c.isGap = true })
+  sorted.slice(-3).forEach(r => { const c = categoryResults.find(x => x.id === r.id); if (c) c.isGap = true })
 
   const overallScore = Math.round(categoryResults.reduce((s, r) => s + r.score, 0) / categoryResults.length)
 

@@ -63,8 +63,7 @@ export default function VisionScreen({ firstName, onComplete }: Props) {
         </div>
 
         <p className="mt-4 text-xs" style={{ color: 'var(--grey-mid)' }}>
-          Your answer will be shown alongside your counterpart&apos;s when you unlock your Combined
-          Partnership Readiness Score.
+          Your vision statement will be shared with your counterpart when you exchange results links.
         </p>
 
         <motion.button

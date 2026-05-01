@@ -1,6 +1,6 @@
 'use client'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import type { Question } from '@/types/assessment'
 import { shuffleOptions } from '@/lib/scoring'
 
@@ -25,11 +25,20 @@ export default function QuestionScreen({
 }: Props) {
   const question = questions[currentIndex]
   const [direction, setDirection] = useState(1)
+  // Prevent double-advance: lock briefly after selection until the next question appears
+  const [isTransitioning, setIsTransitioning] = useState(false)
+
+  // Reset transition lock whenever the question changes
+  useEffect(() => {
+    setIsTransitioning(false)
+  }, [currentIndex])
+
   const shuffled = shuffleOptions(question.options, currentIndex * 7919)
   const selectedValue = answers[question.id]
 
   const handleAnswer = (value: number) => {
-    if (selectedValue) return
+    if (isTransitioning) return
+    setIsTransitioning(true)
     setDirection(1)
     onAnswer(question.id, value)
   }
@@ -69,8 +78,8 @@ export default function QuestionScreen({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.05 }}
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
+                  whileHover={{ scale: isTransitioning ? 1 : 1.01 }}
+                  whileTap={{ scale: isTransitioning ? 1 : 0.99 }}
                   onClick={() => handleAnswer(option.value)}
                   className="w-full p-4 rounded-xl text-left text-sm border-2 transition-all"
                   style={{
@@ -79,6 +88,7 @@ export default function QuestionScreen({
                     borderColor:
                       selectedValue === option.value ? 'var(--amber)' : 'var(--border)',
                     color: 'var(--text-primary)',
+                    cursor: isTransitioning ? 'default' : 'pointer',
                   }}
                 >
                   {option.text}
@@ -105,7 +115,7 @@ export default function QuestionScreen({
                 className="text-sm transition-colors"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                ↺ Start over
+                ↺ Start from beginning
               </button>
             )}
           </div>

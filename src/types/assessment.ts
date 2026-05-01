@@ -6,10 +6,8 @@ export type Screen = 'landing' | 'sector' | 'onboarding' | 'vision' | 'assessmen
 
 export interface UserInfo {
   firstName: string
-  email: string
   organisation: string
   role: string
-  partnershipCode: string
 }
 
 export interface Question {
@@ -43,6 +41,7 @@ export interface PartnerSummary {
   overallScore: number
   tier: string
   categoryResults: Pick<CategoryResult, 'id' | 'shortName' | 'name' | 'score'>[]
+  visionStatement?: string
 }
 
 export interface GuidanceItem {

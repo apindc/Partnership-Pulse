@@ -10,15 +10,12 @@ interface Props {
 export default function OnboardingScreen({ onComplete }: Props) {
   const [form, setForm] = useState<UserInfo>({
     firstName: '',
-    email: '',
     organisation: '',
     role: '',
-    partnershipCode: '',
   })
 
   const isValid =
     form.firstName.trim() &&
-    form.email.includes('@') &&
     form.organisation.trim() &&
     form.role.trim()
 
@@ -45,13 +42,12 @@ export default function OnboardingScreen({ onComplete }: Props) {
           Tell us about yourself
         </h2>
         <p className="text-center mb-8" style={{ color: 'var(--text-secondary)' }}>
-          Your results are private to you.
+          Your results stay in your browser.
         </p>
 
         <div className="space-y-4">
           {[
             { key: 'firstName', label: 'First name', type: 'text', placeholder: 'Alex' },
-            { key: 'email', label: 'Email address', type: 'email', placeholder: 'alex@example.com' },
             { key: 'organisation', label: 'Organisation', type: 'text', placeholder: 'Your organisation' },
             { key: 'role', label: 'Role / job title', type: 'text', placeholder: 'e.g. Development Director' },
           ].map(field => (
@@ -74,30 +70,6 @@ export default function OnboardingScreen({ onComplete }: Props) {
               />
             </div>
           ))}
-
-          <div>
-            <label
-              className="block text-sm font-medium mb-1"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              Partnership Code{' '}
-              <span style={{ color: 'var(--grey-mid)' }}>(optional)</span>
-            </label>
-            <input
-              type="text"
-              placeholder="Enter a code if your counterpart shared one with you"
-              value={form.partnershipCode}
-              onChange={e =>
-                setForm(prev => ({ ...prev, partnershipCode: e.target.value }))
-              }
-              className={inputClass}
-              style={inputStyle}
-            />
-            <p className="mt-1 text-xs" style={{ color: 'var(--grey-mid)' }}>
-              If you and your counterpart both enter the same code, you&apos;ll unlock a Combined
-              Partnership Readiness Score.
-            </p>
-          </div>
         </div>
 
         <motion.button
