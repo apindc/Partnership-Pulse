@@ -161,7 +161,7 @@ export default function Home() {
   // T2-E: progress reaches 100% only when the last question is answered and results load
   const progress = questions.length > 0 ? currentQuestionIndex / questions.length : 0
 
-  const showLexiconButton = screen !== 'assessment' && screen !== 'lexicon'
+  const showLexiconButton = screen !== 'lexicon'
 
   return (
     <div style={{ backgroundColor: 'var(--bg)', minHeight: '100vh' }}>
