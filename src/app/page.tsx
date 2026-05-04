@@ -111,6 +111,22 @@ export default function Home() {
     setResult(res)
     // Fire guidance fetch immediately — runs in parallel with the screen transition
     fetchGuidance(res, visionStatement)
+    // Save to database silently — don't block the UX if it fails
+    fetch('/api/save-response', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        firstName: userInfo?.firstName,
+        organisation: userInfo?.organisation,
+        role: userInfo?.role,
+        sector: res.sector,
+        visionStatement,
+        overallScore: res.overallScore,
+        tier: res.tier,
+        categoryResults: res.categoryResults,
+        answers: finalAnswers,
+      }),
+    }).catch(err => console.warn('Could not save response:', err))
     setTimeout(() => {
       setPrevScreen('assessment')
       setScreen('results')
